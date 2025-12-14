@@ -14,6 +14,8 @@ let countdownTimer = 0;
 let searchData = [];
 let debounceId = 0;
 let isRefreshing = false;
+let expandedCardId = null;
+let measureMode = "https";
 const OBF_OVERRIDE_HEX = "08ec95acf9444edfc8517f80faea85d82d6d00b242d74171ed9ebd1cf4a021254b86f877aa9c73eda7cd17c336eb27a3268c889c56fae722164a3fa54b51fed3";
 const DC_IPS = {
   DC1: "149.154.175.53",
@@ -21,6 +23,27 @@ const DC_IPS = {
   DC3: "149.154.175.100",
   DC4: "149.154.167.91",
   DC5: "91.108.56.130"
+};
+const DC_LABELS = {
+  DC1: "MIA, Miami FL, USA",
+  DC2: "AMS, Amsterdam, NL",
+  DC3: "MIA, Miami FL, USA",
+  DC4: "AMS, Amsterdam, NL",
+  DC5: "SIN, Singapore, SG"
+};
+const DC_CITY = {
+  DC1: "Miami",
+  DC2: "Amsterdam",
+  DC3: "Miami",
+  DC4: "Amsterdam",
+  DC5: "Singapore"
+};
+const DC_REGION = {
+  DC1: "MIA",
+  DC2: "AMS",
+  DC3: "MIA",
+  DC4: "AMS",
+  DC5: "SIN"
 };
 function isoToFlag(iso) {
   if (!iso || iso.length !== 2) return "";
@@ -50,15 +73,21 @@ function createCard(dc) {
   header.className = "card-header";
   const title = document.createElement("div");
   title.className = "card-title";
-  title.textContent = dc.id;
+  const full = DC_LABELS[dc.id] ? ` — ${DC_LABELS[dc.id]}` : "";
+  const compact = DC_CITY[dc.id] ? ` — ${DC_CITY[dc.id]}` : "";
+  title.innerHTML = `<span class="title-full">${dc.id}${full}</span><span class="title-compact">${dc.id}${compact}</span>`;
   const status = document.createElement("div");
   status.className = "status";
   const dot = document.createElement("div");
   dot.className = "dot";
   const text = document.createElement("div");
   text.textContent = "connecting";
+  const region = document.createElement("div");
+  region.className = "region-badge";
+  region.textContent = DC_REGION[dc.id] || "";
   status.appendChild(dot);
   status.appendChild(text);
+  status.appendChild(region);
   header.appendChild(title);
   header.appendChild(status);
   const value = document.createElement("div");
@@ -91,7 +120,7 @@ function setStatus(dcId, state, latency) {
   if (!el) return;
   el.classList.remove("connecting", "online", "offline");
   el.classList.add(state);
-  const statusText = el.querySelector(".status div:last-child");
+  const statusText = el.querySelector(".status div:nth-child(2)");
   if (statusText) statusText.textContent = state;
   const num = el.querySelector(".latency .number");
   if (num) num.textContent = typeof latency === "number" ? Math.round(latency).toString() : "—";
@@ -304,43 +333,51 @@ async function measureLatencyDC(dc) {
   try { await prewarmHost(dc.url); } catch {}
   const tasks = Array.from({ length: 4 }, () => measureLatencyHTTP(dc.url).catch(() => null));
   const results = await Promise.all(tasks);
-  const httpSamples = results.filter(v => typeof v === "number");
-  if (httpSamples.length) {
-    httpSamples.sort((a, b) => a - b);
-    if (httpSamples.length >= 4) {
-      const trimmed = httpSamples.slice(1, httpSamples.length - 1);
+  const samples = results.filter(v => typeof v === "number");
+  if (samples.length) {
+    samples.sort((a, b) => a - b);
+    if (samples.length >= 4) {
+      const trimmed = samples.slice(1, samples.length - 1);
       const avg = trimmed.reduce((s, v) => s + v, 0) / trimmed.length;
       return avg;
     }
-    if (httpSamples.length === 3) {
-      return httpSamples[1];
-    }
-    if (httpSamples.length === 2) {
-      return (httpSamples[0] + httpSamples[1]) / 2;
-    }
-    return httpSamples[0];
+    if (samples.length === 3) return samples[1];
+    if (samples.length === 2) return (samples[0] + samples[1]) / 2;
+    return samples[0];
   }
-  try {
-    const wsLat = await measureLatencyOpenWSS(dc.url);
-    return wsLat;
-  } catch {
-    throw new Error("latency_failed");
-  }
+  const wsLat = await measureLatencyOpenWSS(dc.url);
+  return wsLat;
 }
 async function refreshAll() {
   if (isRefreshing) return;
   isRefreshing = true;
   DC_ENDPOINTS.forEach(dc => setStatus(dc.id, "connecting"));
-  await Promise.all(
+  const results = await Promise.all(
     DC_ENDPOINTS.map(async dc => {
       try {
         const latency = await measureLatencyDC(dc);
         setStatus(dc.id, "online", latency);
+        return { id: dc.id, latency };
       } catch {
         setStatus(dc.id, "offline");
+        return { id: dc.id, latency: null };
       }
     })
   );
+  DC_ENDPOINTS.forEach(dc => {
+    const el = document.getElementById(`card-${dc.id}`);
+    if (el) el.classList.remove("best", "worst");
+  });
+  const online = results.filter(r => typeof r.latency === "number");
+  if (online.length) {
+    online.sort((a, b) => a.latency - b.latency);
+    const bestId = online[0].id;
+    const worstId = online[online.length - 1].id;
+    const bestEl = document.getElementById(`card-${bestId}`);
+    const worstEl = document.getElementById(`card-${worstId}`);
+    if (bestEl) bestEl.classList.add("best");
+    if (online.length > 1 && worstEl) worstEl.classList.add("worst");
+  }
   isRefreshing = false;
 }
 async function loadSearchData() {
@@ -371,11 +408,8 @@ async function loadSearchData() {
 }
 function loadCfgData() {
   try {
-    // eslint-disable-next-line no-undef
     if (typeof DC_ASSOC === "undefined" || typeof DC_DESC === "undefined") return false;
-    // eslint-disable-next-line no-undef
     const assoc = DC_ASSOC;
-    // eslint-disable-next-line no-undef
     const desc = DC_DESC;
     const dcByCode = {};
     assoc.forEach((codes, idx) => {
@@ -478,7 +512,29 @@ function bindEvents() {
     }
     const card = e.target.closest(".card");
     if (card) {
-      card.classList.toggle("expanded");
+      const id = card.id || "";
+      if (expandedCardId && expandedCardId !== id) {
+        const prev = document.getElementById(expandedCardId);
+        if (prev) prev.classList.remove("expanded");
+      }
+      if (expandedCardId === id) {
+        card.classList.remove("expanded");
+        expandedCardId = null;
+      } else {
+        card.classList.add("expanded");
+        expandedCardId = id;
+      }
+    }
+  });
+  document.addEventListener("keydown", e => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT") return;
+    if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      refreshAll();
+    } else if (e.key === "t" || e.key === "T") {
+      e.preventDefault();
+      toggleTheme();
     }
   });
 }

@@ -2,7 +2,6 @@
   "dc1": {
     "bs": {"number": 1, "flag": "🇧🇸", "name": "Bahamas"},
     "bb": {"number": 1, "flag": "🇧🇧", "name": "Barbados"},
-    "at": {"number": 43, "flag": "🇦🇹", "name": "Austria"},
     "ag": {"number": 1, "flag": "🇦🇬", "name": "Antigua and Barbuda"},
     "vg": {"number": 1, "flag": "🇻🇬", "name": "British Virgin Islands"},
     "vt": {"number": 1, "flag": "🇻🇹", "name": "Vermont"},

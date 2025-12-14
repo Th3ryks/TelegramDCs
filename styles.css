@@ -45,11 +45,10 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 20px clamp(16px, 5vw, 28px);
-  position: sticky;
-  top: 0;
-  backdrop-filter: blur(12px) saturate(120%);
-  background: linear-gradient(180deg, var(--bg-2), transparent);
+  position: static;
+  background: linear-gradient(180deg, var(--bg-2), var(--bg));
   border-bottom: 1px solid var(--border-1);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
 .title {
   margin: 0;
@@ -124,6 +123,20 @@ body {
   transform: translateZ(0);
   transition: border-color 0.3s ease, background 0.3s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
+.card.best {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(98, 214, 159, 0.25), var(--shadow);
+}
+.card.best .latency {
+  color: var(--accent);
+}
+.card.worst {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.25), var(--shadow);
+}
+.card.worst .latency {
+  color: var(--danger);
+}
 .card:hover {
   transform: translateY(-2px);
   box-shadow: 0 24px 36px rgba(0, 0, 0, 0.4);
@@ -137,11 +150,25 @@ body {
   font-weight: 600;
   letter-spacing: 0.3px;
 }
+.title-compact {
+  display: none;
+}
+.title-full {
+  display: inline;
+}
 .status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
+}
+.region-badge {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  background: linear-gradient(160deg, var(--card), rgba(255, 255, 255, 0.06));
+  font-size: 11px;
+  color: var(--muted);
 }
 .dot {
   inline-size: 10px;
@@ -323,19 +350,36 @@ body {
   to { transform: rotate(360deg); }
 }
 @media (max-width: 640px) {
+  .card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .status {
+    width: 100%;
+  }
   .dc-cards {
-    grid-template-columns: repeat(2, minmax(140px, 1fr));
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
     gap: 10px;
+  }
+  .title-full {
+    display: none;
+  }
+  .title-compact {
+    display: inline;
   }
   .card {
     padding: 12px;
     border-radius: 14px;
+    overflow: hidden;
   }
   .card-title {
     font-size: 13px;
   }
   .status {
     font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .latency {
     font-size: 20px;
@@ -344,5 +388,19 @@ body {
     inline-size: 14px;
     block-size: 14px;
     border-width: 2px;
+  }
+  .details-value {
+    font-size: 12px;
+  }
+  .dc-details {
+    width: 100%;
+  }
+  .details-row {
+    grid-template-columns: auto 1fr;
+  }
+}
+@media (max-width: 380px) {
+  .dc-cards {
+    grid-template-columns: 1fr;
   }
 }
